@@ -1,1 +1,76 @@
 Welcome to the pdf-continuous-scroll-mode.el wiki!
+
+PDF-tools is a great package but it is complex and it lacks good documentation.
+To assist in the maintenance (and development) of pdf-tools (and to not waste
+the weeks of work that I put in inspecting/investigating it), this page contains
+'development' notes.
+
+* Doc-view
+PDF-tools has borrowed the basics of its display mechanism from doc-view, which
+in its turn heavily relies on image-mode functionalities. Both doc-view and
+image-mode are not very well documented, and it is certainly helpful to describe
+some their workings here.
+
+** Image-mode
+Image-mode is a mode that adds some functionality for viewing images within
+Emacs. Basically, Emacs is designed as a text-editor/processor and therefore the
+mechanism for showing images is a little 'hacky'. Basically Emacs supports
+images only via [[https://www.gnu.org/software/emacs/manual/html_node/elisp/Text-Properties.html][text-properties]] or via [[https://www.gnu.org/software/emacs/manual/html_node/elisp/Overlays.html][overlays]], where an image can be added via
+the =display property=. Image-mode is not required for displaying an image, as
+it can be displayed by simply adding it as a display property to some text in a
+buffer. However, image mode adds some functionality for managing how the image
+is displayed and for scrolling over images. One of the main functionalities
+added by image-mode is a mechanism for remembering the scroll position. When
+Emacs switches to a buffer, it sets the =vscroll= position to 0. To make
+image-mode remember the vscroll position image-mode adds the
+=image-mode-reapply-winprops= function to the
+=window-configuration-change-hook=. Furthermore it creates an
+=image-mode-winprops-alist= where it stores 'window properties' like the vscroll
+position. The =image-mode-reapply-winprops= 'hook' function makes sure that
+Emacs 'reapplies' the vscroll on/after each window configuration change.
+
+The configurations for each image-mode window are stored in the
+=image-mode-winprops-alist= variable. To obtain the =winprops= for a specific
+window you can use the =image-mode-winprops= function.
+
+** Doc-view display mechanism
+Although doc-view does not use image-mode directly, it does use its 'reapply'
+mechanism by setting the =image-mode-reapply-winprops= as a
+=window-configuration-change-hook= function and accordingly stores its
+window-configurations in the =image-mode-winprops-alist=. After opening some
+document in doc-view, the stored properties can be viewed using
+#+begin_src emacs-lisp :tangle yes
+  (pp (cdr (image-mode-winprops)))
+#+end_src
+or
+#+begin_src emacs-lisp :tangle yes
+  (map-keys (cdr (image-mode-winprops)))
+#+end_src
+to see only the 'keys' ~(image info page overlay)~.
+
+We find that doc-view stores a single overlay as an image mode window property.
+By default an overlay in a buffer applies in all windows showing that buffer. To
+make possible to show different pages in different windows (or pages with
+different sizes), the overlays should apply to a single window only which is
+achieved by adding a window property to the overlay (see [[https://www.gnu.org/software/emacs/manual/html_node/elisp/Overlay-Properties.html][overlay-properties]]).
+Doc-view stores some more info as overlay-properties. A list of these properties
+can be obtained using
+#+begin_src emacs-lisp :tangle yes
+  (pp (overlay-properties (doc-view-current-overlay)))
+#+end_src
+or
+#+begin_src emacs-lisp :tangle yes
+  (map-keys (overlay-properties (doc-view-current-overlay)))
+#+end_src
+to see only the 'keys' ~(help-echo before-string doc-view window display)~.
+
+** PDF-tools display mechanism
+PDF-tools its display mechanism is similar to that of doc-view. For now we
+simply give the keys it uses. For =winprops= it uses the keys ~(window-size
+image needs-redisplay overlay page)~. For the =overlay= it uses ~(display
+before-string pdf-view window)~.
+
+Making the displaying of images work correctly now is a matter of setting the
+correct properties/values at the appropriate times.
+
+* Continuous scroll
